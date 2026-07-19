@@ -55,12 +55,17 @@ class WindowsTerminalLauncher(TerminalLauncher):
     def spawn(self, request: LaunchRequest) -> SpawnResult:
         shell = ShellType.POWERSHELL  # wt default
         runner, _ = _write_runner_script(request, shell)
-        # Build: wt.exe -d <cwd> powershell -NoExit -File <runner>
+        # Build: wt.exe --title <title> -d <cwd> powershell -NoExit -NoProfile -File <runner>
         args = []
+        if request.title:
+            args += ["--title", request.title]
+        else:
+            args += ["--title", "LianTai"]
         if request.cwd:
             args += ["-d", request.cwd]
-        title = request.title or "LianTai"
-        args += ["powershell", "-NoExit", "-NoProfile", "-Title", title, "-File", runner]
+        # `-NoProfile` avoids the slow PS profile load; the runner script sets
+        # $host.UI.RawUI.WindowTitle for any title changes after launch.
+        args += ["powershell", "-NoExit", "-NoProfile", "-File", runner]
         proc = subprocess.Popen(["wt.exe", *args], close_fds=True)
         return SpawnResult(launcher_id=self.id, pid=proc.pid)
 
