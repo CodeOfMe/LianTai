@@ -2,6 +2,21 @@
 
 from __future__ import annotations
 
+from .agents import (
+    AgentInvocation,
+    AgentLaunchConfig,
+    AgentProvider,
+    AgentSession,
+)
+from .agents import (
+    default_providers as default_agent_providers,
+)
+from .agents import (
+    get as get_agent,
+)
+from .agents import (
+    installed as installed_agents,
+)
 from .envs import EnvironmentProvider, default_providers
 from .models import OS, Geometry, LaunchRequest, PythonEnv, ShellType
 from .opencode import OpencodeSession, find_session, list_sessions, resume_command
@@ -26,7 +41,6 @@ def launch(request: LaunchRequest) -> int:
 
     Returns the launcher pid (or 0 if unknown)."""
 
-    # Build the inner command list that will run inside the terminal.
     shell = _shell_for(request)
     os_ = current_os()
 
@@ -37,8 +51,15 @@ def launch(request: LaunchRequest) -> int:
                 act = p.activation(request.env, shell, os_)
                 commands += act.commands
                 break
-    if request.opencode_session:
-        commands.append(resume_command(request.opencode_session))
+    if request.agent_session and request.agent_id:
+        agent = get_agent(request.agent_id)
+        if agent:
+            commands.append(agent.resume_command(request.agent_session, no_replay=request.no_replay))
+    elif request.opencode_session:
+        # Backwards-compat shorthand.
+        agent = get_agent("opencode")
+        if agent:
+            commands.append(agent.resume_command(request.opencode_session, no_replay=request.no_replay))
     commands += request.commands
 
     req = LaunchRequest(
@@ -50,6 +71,9 @@ def launch(request: LaunchRequest) -> int:
         terminal=request.terminal,
         shell=request.shell,
         opencode_session=request.opencode_session,
+        agent_id=request.agent_id,
+        agent_session=request.agent_session,
+        no_replay=request.no_replay,
         hold=request.hold,
     )
 
@@ -72,7 +96,7 @@ def _shell_for(request: LaunchRequest) -> ShellType:
             return ShellType.POWERSHELL
         if s in ("bash", "sh", "zsh", "unix"):
             return ShellType.UNIX
-    return TerminalLauncher.default_shell(current_os())  # type: ignore[name-defined]
+    return TerminalLauncher.default_shell(current_os())
 
 
 __all__ = [
@@ -84,6 +108,10 @@ __all__ = [
     "PythonEnv",
     "ShellType",
     "OpencodeSession",
+    "AgentInvocation",
+    "AgentLaunchConfig",
+    "AgentProvider",
+    "AgentSession",
     "list_sessions",
     "find_session",
     "resume_command",
@@ -93,7 +121,7 @@ __all__ = [
     "pick",
     "all_launchers",
     "move_active_window",
+    "default_agent_providers",
+    "get_agent",
+    "installed_agents",
 ]
-
-
-# `TerminalLauncher` is referenced above; import lazily to avoid a circular import.

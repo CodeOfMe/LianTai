@@ -51,3 +51,19 @@ def test_current_os():
 def test_all_launchers_is_iterable():
     launchers = list(all_launchers())
     assert len(launchers) >= 1
+
+
+def test_agent_providers_present():
+    from liantai.core.agents import default_providers
+
+    ids = {p.id for p in default_providers()}
+    assert {"opencode", "codex", "claude", "cursor", "gemini"} <= ids
+
+
+def test_opencode_resume_command():
+    from liantai.core.agents import get_agent
+
+    agent = get_agent("opencode")
+    assert agent is not None
+    cmd = agent.resume_command("ses_abc")
+    assert "opencode" in cmd and "ses_abc" in cmd and "--no-replay" in cmd

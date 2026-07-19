@@ -8,8 +8,14 @@ Examples
   # Open a terminal and resume an opencode session
   liantai --env dev --opencode ses_0858eeaa6ffeSOGKMMSZslLEhf
 
+  # Or, agent-agnostic form (works for codex/claude/cursor/gemini too)
+  liantai --env dev --agent opencode --session ses_xxx
+
   # List opencode sessions
   liantai sessions
+
+  # List installed AI agent CLIs
+  liantai agents
 
   # List discovered Python environments
   liantai envs
@@ -36,6 +42,8 @@ from .core import (
     current_os,
     default_providers,
     find_session,
+    get_agent,
+    installed_agents,
     launch,
     list_sessions,
     resolve_env,
@@ -100,7 +108,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="window geometry: x,y,width,height (any value may be '-' to leave unchanged)",
     )
     p.add_argument("--no-hold", action="store_true", help="close the terminal when commands finish")
-    p.add_argument("--opencode", "-o", help="opencode session id to resume inside the terminal")
+    p.add_argument("--opencode", "-o", help="opencode session id to resume inside the terminal (shorthand for --agent opencode)")
+    p.add_argument("--agent", "-a", help="AI agent CLI to resume: opencode, codex, claude, cursor, gemini")
+    p.add_argument("--session", help="agent session id to resume (paired with --agent)")
     p.add_argument("--no-replay", action="store_true", default=True, help="pass --no-replay to opencode (default)")
     p.add_argument("extra", nargs=argparse.REMAINDER, help="command to run after activation (use -- first)")
 
@@ -114,6 +124,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     # terminals
     sub.add_parser("terminals", help="list available terminal launchers")
+
+    # agents
+    sub.add_parser("agents", help="list installed AI agent CLIs (opencode, codex, claude, ...)")
+
+    # agent-sessions
+    sp = sub.add_parser("agent-sessions", help="list sessions for a given agent")
+    sp.add_argument("--agent", "-a", default="opencode")
+    sp.add_argument("-n", "--limit", type=int, default=30)
+    sp.add_argument("--all", action="store_true", help="include archived sessions")
 
     # where
     sp = sub.add_parser("where", help="show resolved paths (opencode db, conda root, etc.)")
@@ -160,6 +179,32 @@ def cmd_terminals() -> int:
     return 0 if found else 1
 
 
+def cmd_agents() -> int:
+    installed = installed_agents()
+    if not installed:
+        _err("No AI agent CLIs found on PATH.")
+        return 1
+    for p in installed:
+        _print(f"  [x] {p.id:<10} {p.display_name}")
+    return 0
+
+
+def cmd_agent_sessions(args) -> int:
+    agent = get_agent(args.agent)
+    if agent is None:
+        _err(f"Unknown agent: {args.agent}")
+        return 2
+    sessions = agent.list_sessions(limit=args.limit, include_archived=args.all)
+    if not sessions:
+        _err(f"No sessions for agent '{args.agent}'.")
+        return 1
+    for s in sessions:
+        flag = " [archived]" if s.archived else ""
+        _print(f"{s.id}  {s.title}{flag}")
+        _print(f"    dir: {s.directory}")
+    return 0
+
+
 def cmd_where() -> int:
     from .core.opencode import db_path
     from .core.platform import conda_root
@@ -195,6 +240,19 @@ def cmd_launch(args, cfg: Config) -> int:
         if not args.title:
             args.title = s.title
 
+    if args.agent and args.session:
+        agent = get_agent(args.agent)
+        if agent is None:
+            _err(f"Unknown agent: {args.agent}")
+            return 2
+        if not agent.is_installed():
+            _err(f"Agent CLI not installed: {args.agent}")
+            return 2
+        if not args.title:
+            s = agent.find_session(args.session)
+            if s:
+                args.title = s.title
+
     geom = args.geometry
     if geom is None and cfg.default_geometry:
         geom = Geometry(
@@ -213,6 +271,9 @@ def cmd_launch(args, cfg: Config) -> int:
         terminal=args.terminal or cfg.default_terminal,
         shell=args.shell or cfg.default_shell,
         opencode_session=args.opencode,
+        agent_id=args.agent,
+        agent_session=args.session,
+        no_replay=args.no_replay,
         hold=(not args.no_hold) and cfg.hold,
     )
     pid = launch(request)
@@ -232,6 +293,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_envs()
     if args.command == "terminals":
         return cmd_terminals()
+    if args.command == "agents":
+        return cmd_agents()
+    if args.command == "agent-sessions":
+        return cmd_agent_sessions(args)
     if args.command == "where":
         return cmd_where()
     return cmd_launch(args, cfg)

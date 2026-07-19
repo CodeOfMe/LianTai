@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import Optional
 
 
 class OS(str, Enum):
@@ -46,12 +47,15 @@ class Geometry:
 class LaunchRequest:
     """Everything LianTai needs to spawn one terminal window/tab."""
 
-    env: PythonEnv | None = None
-    cwd: str | None = None
+    env: Optional[PythonEnv] = None
+    cwd: Optional[str] = None
     commands: list[str] = field(default_factory=list)
-    title: str | None = None
+    title: Optional[str] = None
     geometry: Geometry = field(default_factory=Geometry)
-    terminal: str | None = None  # explicit terminal id; None = auto-detect
-    shell: str | None = None  # preferred shell inside terminal
-    opencode_session: str | None = None
+    terminal: Optional[str] = None  # explicit terminal id; None = auto-detect
+    shell: Optional[str] = None  # preferred shell inside terminal
+    opencode_session: Optional[str] = None  # shorthand for agent_id="opencode"
+    agent_id: Optional[str] = None  # opencode | codex | claude | cursor | gemini | ...
+    agent_session: Optional[str] = None
+    no_replay: bool = True
     hold: bool = True  # keep terminal open after commands finish
