@@ -233,12 +233,12 @@ def cmd_launch(args, cfg: Config) -> int:
         return 2
 
     if args.opencode:
-        s = find_session(args.opencode)
-        if s is None:
+        oc_session = find_session(args.opencode)
+        if oc_session is None:
             _err(f"Opencode session not found: {args.opencode}")
             return 2
         if not args.title:
-            args.title = s.title
+            args.title = oc_session.title
 
     if args.agent and args.session:
         agent = get_agent(args.agent)
@@ -249,9 +249,9 @@ def cmd_launch(args, cfg: Config) -> int:
             _err(f"Agent CLI not installed: {args.agent}")
             return 2
         if not args.title:
-            s = agent.find_session(args.session)
-            if s:
-                args.title = s.title
+            agent_session = agent.find_session(args.session)
+            if agent_session:
+                args.title = agent_session.title
 
     geom = args.geometry
     if geom is None and cfg.default_geometry:

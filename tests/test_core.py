@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import os
-
 from liantai.core import Geometry, current_os, resolve_env
 from liantai.core.envs import default_providers
 from liantai.core.opencode import list_sessions, resume_command

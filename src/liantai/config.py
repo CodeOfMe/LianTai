@@ -11,8 +11,10 @@ from dataclasses import dataclass, field
 
 try:
     import tomllib  # Python 3.11+
+    TOMLLIB_AVAILABLE = True
 except ModuleNotFoundError:  # pragma: no cover
-    tomllib = None  # type: ignore[assignment]
+    tomllib = None
+    TOMLLIB_AVAILABLE = False
 
 
 @dataclass
@@ -27,7 +29,7 @@ class Config:
     @classmethod
     def load(cls) -> Config:
         path = cls.path()
-        if not path or not os.path.isfile(path) or tomllib is None:
+        if not path or not os.path.isfile(path) or not TOMLLIB_AVAILABLE:
             return cls()
         try:
             with open(path, "rb") as f:

@@ -52,6 +52,6 @@ select = ["E", "F", "W", "I", "UP", "B"]
 ignore = ["E501", "UP007", "UP045"]
 
 [tool.mypy]
-python_version = "3.9"
+python_version = "3.10"
 ignore_missing_imports = true
 warn_unused_ignores = true
