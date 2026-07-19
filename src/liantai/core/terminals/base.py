@@ -30,6 +30,17 @@ class TerminalLauncher(ABC):
     def spawn(self, request: LaunchRequest) -> SpawnResult:
         """Open a new terminal and run the prepared command script."""
 
+    def spawn_many(self, requests: list[LaunchRequest]) -> SpawnResult:
+        """Open one window with multiple tabs (one per request).
+
+        Default implementation simply loops `spawn` for backends that do not
+        support a single multi-tab invocation. Backends like Windows Terminal
+        or macOS Terminal.app override this to open all tabs in one window."""
+        last: SpawnResult | None = None
+        for req in requests:
+            last = self.spawn(req)
+        return last or SpawnResult(launcher_id=self.id)
+
     # ----- helpers shared by backends -----
 
     @staticmethod

@@ -77,7 +77,10 @@ def test_main_agent_sessions_unknown_agent():
 
 
 def test_main_launch_unknown_env_returns_2():
-    rc = main(["--env", "definitely-not-real-env-xyz"])
+    # Combine --env with --opencode so the targeted-launch path is taken
+    # (without a session-specific flag, `liantai --env xxx` would trigger
+    # the all-sessions default behavior and never validate the env name).
+    rc = main(["--env", "definitely-not-real-env-xyz", "--opencode", "ses_fake"])
     assert rc == 2
 
 
@@ -92,3 +95,45 @@ def test_main_version_exits_zero(capsys):
     assert exc.value.code == 0
     out = capsys.readouterr().out
     assert "liantai" in out
+
+
+def test_main_no_args_invokes_all_sessions(monkeypatch):
+    """Bare `liantai` should call cmd_all_sessions, not cmd_launch."""
+    called = {"all": False}
+
+    def fake_all(args, cfg):
+        called["all"] = True
+        return 0
+
+    monkeypatch.setattr("liantai.cli.cmd_all_sessions", fake_all)
+    rc = main([])
+    assert rc == 0
+    assert called["all"] is True
+
+
+def test_main_all_sessions_flag_invokes_all_sessions(monkeypatch):
+    called = {"all": False}
+
+    def fake_all(args, cfg):
+        called["all"] = True
+        return 0
+
+    monkeypatch.setattr("liantai.cli.cmd_all_sessions", fake_all)
+    rc = main(["--all-sessions", "-n", "5"])
+    assert rc == 0
+    assert called["all"] is True
+
+
+def test_main_opencode_flag_does_not_trigger_all_sessions(monkeypatch):
+    called = {"all": False}
+
+    def fake_all(args, cfg):
+        called["all"] = True
+        return 0
+
+    monkeypatch.setattr("liantai.cli.cmd_all_sessions", fake_all)
+    # --opencode with a fake session will fail with rc=2 (session not found),
+    # but importantly should NOT have called cmd_all_sessions.
+    rc = main(["--opencode", "ses_fake_xyz"])
+    assert called["all"] is False
+    assert rc == 2

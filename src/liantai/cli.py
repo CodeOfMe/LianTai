@@ -48,6 +48,9 @@ from .core import (
     list_sessions,
     resolve_env,
 )
+from .core.envs.conda import CondaEnvProvider
+from .core.models import OS, PythonEnv, ShellType
+from .core.terminals import pick as pick_launcher
 
 
 def _safe_text(*msg) -> str:
@@ -112,6 +115,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--agent", "-a", help="AI agent CLI to resume: opencode, codex, claude, cursor, gemini")
     p.add_argument("--session", help="agent session id to resume (paired with --agent)")
     p.add_argument("--no-replay", action="store_true", default=False, help="pass --no-replay to opencode (only valid with --mini)")
+    p.add_argument(
+        "--all-sessions",
+        action="store_true",
+        help="open every opencode session as a separate tab in one terminal window (default when no args given)",
+    )
+    p.add_argument(
+        "-n",
+        "--limit",
+        type=int,
+        default=30,
+        help="max number of sessions to open with --all-sessions (default 30)",
+    )
     p.add_argument("extra", nargs=argparse.REMAINDER, help="command to run after activation (use -- first)")
 
     # sessions
@@ -220,7 +235,90 @@ def _opencode_db_desc() -> str:
     return db_path()
 
 
+def _build_session_commands(
+    env: PythonEnv | None,
+    agent_id: str,
+    session_id: str,
+    no_replay: bool,
+    shell: ShellType,
+    os_: OS,
+) -> list[str]:
+    """Build the command list for one tab: env activation + agent resume."""
+    commands: list[str] = []
+    if env:
+        act = CondaEnvProvider().activation(env, shell, os_)
+        commands += act.commands
+    agent = get_agent(agent_id)
+    if agent:
+        commands.append(agent.resume_command(session_id, no_replay=no_replay))
+    return commands
+
+
+def cmd_all_sessions(args, cfg: Config) -> int:
+    """Open every opencode session as a tab in one terminal window."""
+    from .core.agents import OpencodeProvider
+
+    sessions = OpencodeProvider().list_sessions(limit=args.limit, include_archived=False)
+    if not sessions:
+        _err("No opencode sessions found at", _opencode_db_desc())
+        return 1
+
+    # Resolve env (default to cfg.default_env or 'dev' on this machine).
+    env_name = args.env or cfg.default_env
+    env = resolve_env(env_name) if env_name else None
+
+    os_ = current_os()
+    shell = ShellType.POWERSHELL if os_ == OS.WINDOWS else ShellType.UNIX
+
+    requests: list[LaunchRequest] = []
+    for s in sessions:
+        commands = _build_session_commands(
+            env=env,
+            agent_id="opencode",
+            session_id=s.id,
+            no_replay=args.no_replay,
+            shell=shell,
+            os_=os_,
+        )
+        requests.append(
+            LaunchRequest(
+                env=env,
+                cwd=s.directory or None,
+                commands=commands,
+                title=s.title[:60] if s.title else s.id,
+                geometry=Geometry(),
+                terminal=args.terminal or cfg.default_terminal,
+                shell=args.shell or cfg.default_shell,
+                agent_id="opencode",
+                agent_session=s.id,
+                no_replay=args.no_replay,
+                hold=True,
+            )
+        )
+
+    launcher = pick_launcher(args.terminal or cfg.default_terminal)
+    if launcher is None:
+        _err("No usable terminal launcher found on this system")
+        return 3
+    result = launcher.spawn_many(requests)
+    if not args.quiet:
+        _print(f"Opened {len(requests)} opencode sessions via {launcher.id} (pid={result.pid or 0})")
+    return 0
+
+
 def cmd_launch(args, cfg: Config) -> int:
+    # Default behavior: no subcommand and no session-specific / command args
+    # -> open all opencode sessions as tabs in one terminal window.
+    no_specific_target = (
+        not args.command
+        and not args.opencode
+        and not args.agent
+        and not args.session
+        and not args.extra
+    )
+    if no_specific_target or args.all_sessions:
+        return cmd_all_sessions(args, cfg)
+
     # Determine extra command (after a leading `--` if present).
     extra = list(args.extra or [])
     if extra and extra[0] == "--":

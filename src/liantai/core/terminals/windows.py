@@ -15,15 +15,20 @@ def _quote(s: str) -> str:
     return '"' + s.replace('"', '\\"') + '"'
 
 
-def _write_runner_script(request: LaunchRequest, shell: ShellType) -> tuple[str, str]:
+def _write_runner_script(
+    request: LaunchRequest,
+    shell: ShellType,
+    tag: str = "",
+) -> tuple[str, str]:
     """Write a small runner script that activates env + runs commands, returning
     (path, extension). The script stays open after commands finish when
-    request.hold is True."""
+    request.hold is True. `tag` disambiguates multiple runners in one batch."""
 
     commands = list(request.commands)
     ext = ".ps1" if shell == ShellType.POWERSHELL else (".bat" if shell == ShellType.CMD else ".sh")
     runner_dir = os.environ.get("TEMP", os.getcwd())
-    path = os.path.join(runner_dir, f"liantai_runner{ext}")
+    suffix = f"_{tag}" if tag else ""
+    path = os.path.join(runner_dir, f"liantai_runner{suffix}{ext}")
     if shell == ShellType.POWERSHELL:
         body = "\n".join(commands + ([""] if not request.hold else []))
         if request.hold:
@@ -67,6 +72,39 @@ class WindowsTerminalLauncher(TerminalLauncher):
         # $host.UI.RawUI.WindowTitle for any title changes after launch.
         args += ["powershell", "-NoExit", "-NoProfile", "-File", runner]
         proc = subprocess.Popen(["wt.exe", *args], close_fds=True)
+        return SpawnResult(launcher_id=self.id, pid=proc.pid)
+
+    def spawn_many(self, requests: list[LaunchRequest]) -> SpawnResult:
+        """Open one Windows Terminal window with one tab per request.
+
+        Uses a single `wt.exe new-tab ... ; new-tab ...` invocation so all
+        tabs land in the same window."""
+        if not requests:
+            return SpawnResult(launcher_id=self.id)
+        if len(requests) == 1:
+            return self.spawn(requests[0])
+
+        shell = ShellType.POWERSHELL
+        argv: list[str] = []
+        for i, req in enumerate(requests):
+            runner, _ = _write_runner_script(req, shell, tag=str(i))
+            tab_args: list[str] = []
+            if i == 0:
+                tab_args += ["--title", req.title or "LianTai"]
+                if req.cwd:
+                    tab_args += ["-d", req.cwd]
+                tab_args += ["powershell", "-NoExit", "-NoProfile", "-File", runner]
+                argv += tab_args
+            else:
+                tab_args += ["new-tab", "--title", req.title or "LianTai"]
+                if req.cwd:
+                    tab_args += ["-d", req.cwd]
+                tab_args += ["powershell", "-NoExit", "-NoProfile", "-File", runner]
+                argv += [";"]
+                argv += tab_args
+        # subprocess on Windows needs `;` to be passed verbatim. Use a string
+        # command line via Popen(shell=False) but with proper arg list.
+        proc = subprocess.Popen(["wt.exe", *argv], close_fds=True)
         return SpawnResult(launcher_id=self.id, pid=proc.pid)
 
 
