@@ -222,7 +222,7 @@ def _opencode_db_desc() -> str:
 
 def cmd_launch(args, cfg: Config) -> int:
     # Determine extra command (after a leading `--` if present).
-    extra = list(args.extra)
+    extra = list(args.extra or [])
     if extra and extra[0] == "--":
         extra = extra[1:]
 
