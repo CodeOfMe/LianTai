@@ -111,7 +111,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--opencode", "-o", help="opencode session id to resume inside the terminal (shorthand for --agent opencode)")
     p.add_argument("--agent", "-a", help="AI agent CLI to resume: opencode, codex, claude, cursor, gemini")
     p.add_argument("--session", help="agent session id to resume (paired with --agent)")
-    p.add_argument("--no-replay", action="store_true", default=True, help="pass --no-replay to opencode (default)")
+    p.add_argument("--no-replay", action="store_true", default=False, help="pass --no-replay to opencode (only valid with --mini)")
     p.add_argument("extra", nargs=argparse.REMAINDER, help="command to run after activation (use -- first)")
 
     # sessions

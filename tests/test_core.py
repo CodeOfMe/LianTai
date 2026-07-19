@@ -18,7 +18,14 @@ def test_geometry_any():
 
 def test_resume_command():
     cmd = resume_command("ses_abc")
-    assert "opencode" in cmd and "ses_abc" in cmd and "--no-replay" in cmd
+    assert "opencode" in cmd and "ses_abc" in cmd
+    # Default no_replay=False -> no --no-replay flag
+    assert "--no-replay" not in cmd
+
+
+def test_resume_command_with_no_replay():
+    cmd = resume_command("ses_abc", no_replay=True)
+    assert "--no-replay" in cmd and "--mini" in cmd
 
 
 def test_list_sessions_returns_list():
@@ -66,4 +73,13 @@ def test_opencode_resume_command():
     agent = get_agent("opencode")
     assert agent is not None
     cmd = agent.resume_command("ses_abc")
-    assert "opencode" in cmd and "ses_abc" in cmd and "--no-replay" in cmd
+    assert "opencode" in cmd and "ses_abc" in cmd
+    assert "--no-replay" not in cmd
+
+
+def test_opencode_resume_with_no_replay():
+    from liantai.core.agents import get_agent
+
+    agent = get_agent("opencode")
+    cmd = agent.resume_command("ses_abc", no_replay=True)
+    assert "--no-replay" in cmd and "--mini" in cmd

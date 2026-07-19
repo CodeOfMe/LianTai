@@ -69,9 +69,11 @@ def find_session(session_id: str) -> OpencodeSession | None:
     return None
 
 
-def resume_command(session_id: str, no_replay: bool = True) -> str:
+def resume_command(session_id: str, no_replay: bool = False) -> str:
     parts = ["opencode", "-s", session_id]
     if no_replay:
+        # --no-replay is only valid together with --mini in opencode.
+        parts.append("--mini")
         parts.append("--no-replay")
     return " ".join(parts)
 

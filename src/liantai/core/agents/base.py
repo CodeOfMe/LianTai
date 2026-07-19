@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from typing import Optional
 
 from ..platform import which
 
@@ -25,11 +26,11 @@ class AgentInvocation:
 class AgentLaunchConfig:
     executable: str
     resume_flag: str  # e.g. "-s" for opencode, "--resume" for codex
-    no_replay_flag: str | None = "--no-replay"
+    no_replay_flag: Optional[str] = None  # only used when caller explicitly requests
     extra_resume_args: list[str] = field(default_factory=list)
     environment: dict[str, str] = field(default_factory=dict)
 
-    def invocation(self, session_id: str, no_replay: bool = True) -> AgentInvocation:
+    def invocation(self, session_id: str, no_replay: bool = False) -> AgentInvocation:
         args = [self.resume_flag, session_id]
         if no_replay and self.no_replay_flag:
             args.append(self.no_replay_flag)
@@ -83,7 +84,7 @@ class AgentProvider(ABC):
                 return s
         return None
 
-    def resume_command(self, session_id: str, no_replay: bool = True) -> str:
+    def resume_command(self, session_id: str, no_replay: bool = False) -> str:
         inv = self.launch_config().invocation(session_id, no_replay=no_replay)
         return " ".join([inv.executable, *inv.arguments])
 

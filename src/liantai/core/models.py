@@ -57,5 +57,5 @@ class LaunchRequest:
     opencode_session: Optional[str] = None  # shorthand for agent_id="opencode"
     agent_id: Optional[str] = None  # opencode | codex | claude | cursor | gemini | ...
     agent_session: Optional[str] = None
-    no_replay: bool = True
+    no_replay: bool = False
     hold: bool = True  # keep terminal open after commands finish

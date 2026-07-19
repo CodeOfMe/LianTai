@@ -18,6 +18,13 @@ class OpencodeProvider(AgentProvider):
             no_replay_flag="--no-replay",
         )
 
+    def resume_command(self, session_id: str, no_replay: bool = False) -> str:
+        # opencode's --no-replay is only valid together with --mini.
+        if no_replay:
+            inv = self.launch_config().invocation(session_id, no_replay=True)
+            return " ".join([inv.executable, "--mini", *inv.arguments])
+        return super().resume_command(session_id, no_replay=False)
+
     def list_sessions(self, limit: int = 100, include_archived: bool = False) -> list[AgentSession]:
         return [
             AgentSession(
